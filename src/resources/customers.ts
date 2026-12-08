@@ -1,4 +1,5 @@
 import { BaseResource } from './base.js';
+import { nextCursorOf } from '../utils/pagination.js';
 import type {
   Customer,
   CreateCustomerInput,
@@ -33,8 +34,9 @@ export class CustomersResource extends BaseResource {
       for (const customer of page.data) {
         yield customer;
       }
-      cursor = page.pagination.cursor;
-      hasMore = page.pagination.hasMore;
+      cursor = nextCursorOf(page.pagination);
+      // No cursor means no way to the next page: stop rather than refetch page 1.
+      hasMore = page.pagination.hasMore && cursor !== undefined;
     }
   }
 

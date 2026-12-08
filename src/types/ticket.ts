@@ -119,6 +119,10 @@ export interface ListTicketsFilters {
   order?: SortOrder;
   limit?: number;
   cursor?: string;
+  /** Page number, starting at 1. Use instead of `cursor`; sending both is a 400. */
+  page?: number;
+  /** Also return `pagination.total`, the number of matching tickets. Costs the API an extra count. */
+  includeTotal?: boolean;
 }
 
 /**

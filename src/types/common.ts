@@ -6,8 +6,13 @@ import type { WebhookEventType } from './events.js';
 export interface PaginatedResponse<T> {
   data: T[];
   pagination: {
-    cursor?: string;
     hasMore: boolean;
+    /** Pass as `cursor` to get the next page. Null on the last page. */
+    nextCursor?: string | null;
+    /** Matching items in total. Only when the request asked for it (`includeTotal`). */
+    total?: number;
+    /** @deprecated The API never sends this; read `nextCursor`. */
+    cursor?: string;
   };
 }
 

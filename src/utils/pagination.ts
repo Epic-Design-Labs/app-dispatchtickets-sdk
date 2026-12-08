@@ -9,6 +9,14 @@ export interface PaginationOptions {
 }
 
 /**
+ * The cursor for the page after this one, or undefined on the last page.
+ * The API sends `nextCursor`; `cursor` is read too for older mocks.
+ */
+export function nextCursorOf(pagination: PaginatedResponse<unknown>['pagination']): string | undefined {
+  return pagination.nextCursor ?? pagination.cursor ?? undefined;
+}
+
+/**
  * Create an async iterator from a paginated API endpoint
  */
 export function createPaginatedIterator<T>(
@@ -37,8 +45,9 @@ export function createPaginatedIterator<T>(
           const response = await fetchPage(cursor);
           currentPage = response.data;
           currentIndex = 0;
-          cursor = response.pagination.cursor;
-          hasMore = response.pagination.hasMore;
+          cursor = nextCursorOf(response.pagination);
+          // No cursor means no way to the next page: stop rather than refetch page 1.
+          hasMore = response.pagination.hasMore && cursor !== undefined;
 
           // If the page is empty, we're done
           if (currentPage.length === 0) {

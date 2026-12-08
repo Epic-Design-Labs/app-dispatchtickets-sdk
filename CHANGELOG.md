@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-08
+
+### Added
+
+- `tickets.listPage()` takes `page` (numbered pages, starting at 1; use instead of `cursor`)
+  and `includeTotal` (adds `pagination.total`, the number of matching tickets).
+- `pagination.nextCursor` and `pagination.total` on list responses.
+
+### Fixed
+
+- `tickets.list()`, `customers.list()` and `collectAll()` read `pagination.cursor`, which the API
+  never sends, so any list longer than one page fetched page 1 again and again. They now follow
+  `nextCursor`, and stop if a page claims more but gives no cursor.
+
+### Deprecated
+
+- `pagination.cursor`: read `nextCursor`.
+
 ## [0.15.0] - 2026-11-12
 
 ### Added

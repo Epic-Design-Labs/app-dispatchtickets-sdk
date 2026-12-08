@@ -1,4 +1,5 @@
 import { BaseResource } from './base.js';
+import { nextCursorOf } from '../utils/pagination.js';
 import type {
   Ticket,
   CreateTicketInput,
@@ -33,7 +34,7 @@ export class TicketsResource extends BaseResource {
    */
   async *list(
     brandId: string,
-    filters?: Omit<ListTicketsFilters, 'cursor'>
+    filters?: Omit<ListTicketsFilters, 'cursor' | 'page'>
   ): AsyncIterable<Ticket> {
     let cursor: string | undefined;
     let hasMore = true;
@@ -43,8 +44,9 @@ export class TicketsResource extends BaseResource {
       for (const ticket of page.data) {
         yield ticket;
       }
-      cursor = page.pagination.cursor;
-      hasMore = page.pagination.hasMore;
+      cursor = nextCursorOf(page.pagination);
+      // No cursor means no way to the next page: stop rather than refetch page 1.
+      hasMore = page.pagination.hasMore && cursor !== undefined;
     }
   }
 
@@ -155,6 +157,8 @@ export class TicketsResource extends BaseResource {
     if (filters.order) query.order = filters.order;
     if (filters.limit) query.limit = filters.limit;
     if (filters.cursor) query.cursor = filters.cursor;
+    if (filters.page) query.page = filters.page;
+    if (filters.includeTotal) query.includeTotal = true;
 
     return query;
   }
