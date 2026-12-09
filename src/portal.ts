@@ -30,7 +30,7 @@ export interface DispatchPortalConfig {
 
   /**
    * Base URL for the API
-   * @default 'https://dispatch-tickets-api.onrender.com/v1'
+   * @default 'https://api.dispatchtickets.com/v1'
    */
   baseUrl?: string;
 
@@ -46,7 +46,7 @@ export interface DispatchPortalConfig {
   fetch?: FetchFunction;
 }
 
-const DEFAULT_BASE_URL = 'https://dispatch-tickets-api.onrender.com/v1';
+const DEFAULT_BASE_URL = 'https://api.dispatchtickets.com/v1';
 const DEFAULT_TIMEOUT = 30000;
 
 /**

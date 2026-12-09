@@ -592,7 +592,7 @@ This creates a `docs/` folder with HTML documentation for all exported types and
 
 - [Website](https://dispatchtickets.com)
 - [Integration Guide](https://dispatchtickets.com/docs/integration)
-- [API Reference (Swagger)](https://dispatch-tickets-api.onrender.com/docs)
+- [API Reference (Swagger)](https://api.dispatchtickets.com/docs)
 - [GitHub](https://github.com/Epic-Design-Labs/app-dispatchtickets-sdk)
 - [Changelog](./CHANGELOG.md)
 

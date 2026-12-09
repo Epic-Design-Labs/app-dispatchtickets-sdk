@@ -18,6 +18,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tickets.list()`, `customers.list()` and `collectAll()` read `pagination.cursor`, which the API
   never sends, so any list longer than one page fetched page 1 again and again. They now follow
   `nextCursor`, and stop if a page claims more but gives no cursor.
+- `customers.*` called `/customers`, which the API no longer serves (it is `/contacts`), so
+  every call failed with 404. They now call `/contacts`.
+- `attachments.upload()` read an `attachmentId` the API never returns, so it confirmed
+  `undefined`. `InitiateUploadResponse` now matches the API: `{ attachment, uploadUrl, expiresAt }`;
+  the attachment id is `attachment.id`.
+
+### Changed
+
+- The default `baseUrl` for `DispatchTickets` and `DispatchPortal` is now
+  `https://api.dispatchtickets.com/v1` (was the `onrender.com` host, which still works).
+- `InitiateUploadResponse` fields changed as above. Code reading `attachmentId` or `expiresIn`
+  from `attachments.initiateUpload()` must read `attachment.id` and `expiresAt` instead; it never
+  received a value before.
 
 ### Deprecated
 

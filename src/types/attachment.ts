@@ -38,7 +38,10 @@ export interface InitiateUploadInput {
  * Response from initiating an upload
  */
 export interface InitiateUploadResponse {
-  attachmentId: string;
+  /** The pending attachment record; confirm it with its id after uploading */
+  attachment: Attachment;
+  /** Presigned URL to PUT the file to (valid 15 minutes) */
   uploadUrl: string;
-  expiresIn: number;
+  /** When uploadUrl expires (ISO 8601) */
+  expiresAt: string;
 }

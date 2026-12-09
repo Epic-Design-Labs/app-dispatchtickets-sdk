@@ -16,7 +16,7 @@ export class CustomersResource extends BaseResource {
    * Create a new customer
    */
   async create(brandId: string, data: CreateCustomerInput): Promise<Customer> {
-    return this._post<Customer>(`/brands/${brandId}/customers`, data);
+    return this._post<Customer>(`/brands/${brandId}/contacts`, data);
   }
 
   /**
@@ -48,21 +48,21 @@ export class CustomersResource extends BaseResource {
     filters?: ListCustomersFilters
   ): Promise<PaginatedResponse<Customer>> {
     const query = this.buildListQuery(filters);
-    return this._get<PaginatedResponse<Customer>>(`/brands/${brandId}/customers`, query);
+    return this._get<PaginatedResponse<Customer>>(`/brands/${brandId}/contacts`, query);
   }
 
   /**
    * Search customers (autocomplete)
    */
   async search(brandId: string, query: string): Promise<Customer[]> {
-    return this._get<Customer[]>(`/brands/${brandId}/customers/search`, { q: query });
+    return this._get<Customer[]>(`/brands/${brandId}/contacts/search`, { q: query });
   }
 
   /**
    * Get a customer by ID
    */
   async get(brandId: string, customerId: string): Promise<Customer> {
-    return this._get<Customer>(`/brands/${brandId}/customers/${customerId}`);
+    return this._get<Customer>(`/brands/${brandId}/contacts/${customerId}`);
   }
 
   /**
@@ -73,14 +73,14 @@ export class CustomersResource extends BaseResource {
     customerId: string,
     data: UpdateCustomerInput
   ): Promise<Customer> {
-    return this._patch<Customer>(`/brands/${brandId}/customers/${customerId}`, data);
+    return this._patch<Customer>(`/brands/${brandId}/contacts/${customerId}`, data);
   }
 
   /**
    * Delete a customer
    */
   async delete(brandId: string, customerId: string): Promise<Customer> {
-    return this._delete<Customer>(`/brands/${brandId}/customers/${customerId}`);
+    return this._delete<Customer>(`/brands/${brandId}/contacts/${customerId}`);
   }
 
   private buildListQuery(

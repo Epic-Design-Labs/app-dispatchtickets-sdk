@@ -52,7 +52,7 @@ export interface DispatchTicketsConfig {
 
   /**
    * Base URL for the API
-   * @default 'https://dispatch-tickets-api.onrender.com/v1'
+   * @default 'https://api.dispatchtickets.com/v1'
    */
   baseUrl?: string;
 
@@ -488,7 +488,7 @@ export class DispatchTickets {
     }
 
     const httpConfig: HttpClientConfig = {
-      baseUrl: config.baseUrl || 'https://dispatch-tickets-api.onrender.com/v1',
+      baseUrl: config.baseUrl || 'https://api.dispatchtickets.com/v1',
       apiKey: config.apiKey,
       timeout: config.timeout ?? 30000,
       maxRetries: config.maxRetries ?? config.retry?.maxRetries ?? 3,

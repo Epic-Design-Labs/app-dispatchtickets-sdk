@@ -92,7 +92,7 @@ export class AttachmentsResource extends BaseResource {
     }
 
     // Initiate upload
-    const { uploadUrl, attachmentId } = await this.initiateUpload(brandId, ticketId, {
+    const { uploadUrl, attachment } = await this.initiateUpload(brandId, ticketId, {
       filename,
       contentType,
       size,
@@ -113,6 +113,6 @@ export class AttachmentsResource extends BaseResource {
     }
 
     // Confirm upload
-    return this.confirmUpload(brandId, ticketId, attachmentId);
+    return this.confirmUpload(brandId, ticketId, attachment.id);
   }
 }
