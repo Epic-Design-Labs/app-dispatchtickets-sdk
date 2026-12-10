@@ -108,6 +108,59 @@ describe('DispatchTickets', () => {
     });
   });
 
+  describe('audit fixes', () => {
+    function ok(body: unknown) {
+      return vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: () => Promise.resolve(body),
+      });
+    }
+
+    it('tags.merge posts to /tags/merge with both ids in the body', async () => {
+      const mockFetch = ok({ id: 'tag_target', name: 'billing' });
+      const client = new DispatchTickets({ apiKey: 'sk_test_123', fetch: mockFetch });
+
+      await client.tags.merge('ws_abc', 'tag_target', ['tag_a', 'tag_b']);
+
+      const [url, init] = mockFetch.mock.calls[0];
+      expect(url).toMatch(/\/brands\/ws_abc\/tags\/merge$/);
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(init.body)).toEqual({
+        sourceTagIds: ['tag_a', 'tag_b'],
+        targetTagId: 'tag_target',
+      });
+    });
+
+    it("fields calls send 'contact', including for the old 'customer' name", async () => {
+      const mockFetch = ok([]);
+      const client = new DispatchTickets({ apiKey: 'sk_test_123', fetch: mockFetch });
+
+      await client.fields.list('ws_abc', 'contact');
+      await client.fields.list('ws_abc', 'customer');
+      await client.fields.delete('ws_abc', 'customer', 'tier');
+
+      expect(mockFetch.mock.calls[0][0]).toMatch(/\/brands\/ws_abc\/fields\/contact$/);
+      expect(mockFetch.mock.calls[1][0]).toMatch(/\/brands\/ws_abc\/fields\/contact$/);
+      expect(mockFetch.mock.calls[2][0]).toMatch(/\/brands\/ws_abc\/fields\/contact\/tier$/);
+    });
+
+    it('accounts.getUsage returns the fields the API sends', async () => {
+      const body = {
+        plan: 'STARTER',
+        ticketCountThisMonth: 42,
+        billingPeriodStartedAt: '2026-12-01T00:00:00.000Z',
+      };
+      const client = new DispatchTickets({ apiKey: 'sk_test_123', fetch: ok(body) });
+
+      const usage = await client.accounts.getUsage();
+
+      expect(usage.ticketCountThisMonth).toBe(42);
+      expect(usage.plan).toBe('STARTER');
+    });
+  });
+
   describe('statuses resource', () => {
     it('should list statuses for a brand', async () => {
       const mockFetch = vi.fn().mockResolvedValue({

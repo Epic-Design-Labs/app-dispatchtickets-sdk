@@ -41,7 +41,7 @@ async function main() {
 
     // Check usage stats
     const usage = await client.accounts.getUsage();
-    console.log(`Tickets this month: ${usage.ticketsThisMonth}/${usage.plan?.ticketLimit}`);
+    console.log(`Tickets this period: ${usage.ticketCountThisMonth} (plan: ${usage.plan})`);
 
     // ==========================================
     // Brands (Workspaces)
@@ -73,10 +73,10 @@ async function main() {
       title: 'Cannot access my account',
       body: 'I forgot my password and the reset email never arrived.',
       priority: 'high',
-      customerEmail: 'jane@example.com',
-      customerName: 'Jane Doe',
       source: 'api',
       customFields: {
+        requesterEmail: 'jane@example.com',
+        requesterName: 'Jane Doe',
         orderId: 'ORD-12345',
         plan: 'pro',
       },
@@ -156,7 +156,7 @@ async function main() {
     // Update ticket with category and tags
     await client.tickets.update(brandId, ticket.id, {
       categoryId: category.id,
-      tagIds: [tag.id],
+      tags: [tag.name],
     });
 
     // ==========================================

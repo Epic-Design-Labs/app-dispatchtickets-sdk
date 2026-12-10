@@ -3,24 +3,27 @@
  */
 export interface Account {
   id: string;
-  stackbeCustomerId: string;
-  stackbeOrganizationId: string;
+  name: string;
+  email: string;
+  plan: AccountPlan;
   createdAt: string;
   updatedAt: string;
 }
 
 /**
+ * Plan the account is on
+ */
+export type AccountPlan = 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+
+/**
  * Usage statistics for the account
  */
 export interface AccountUsage {
-  ticketsThisMonth: number;
-  ticketsTotal: number;
-  brandsCount: number;
-  plan?: {
-    name: string;
-    ticketLimit: number;
-    brandLimit: number | null;
-  };
+  plan: AccountPlan;
+  /** Tickets created in the current billing period */
+  ticketCountThisMonth: number;
+  /** ISO timestamp the current billing period started */
+  billingPeriodStartedAt: string;
 }
 
 /**

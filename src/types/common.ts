@@ -84,9 +84,12 @@ export type FieldType =
   | 'object';
 
 /**
- * Entity types for custom fields
+ * Entity types for custom fields.
+ *
+ * `'customer'` is the old name for `'contact'`. It is still accepted and is
+ * sent to the API as `'contact'`.
  */
-export type EntityType = 'ticket' | 'customer' | 'company';
+export type EntityType = 'ticket' | 'contact' | 'company' | 'customer';
 
 /**
  * Bulk action types
