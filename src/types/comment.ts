@@ -1,4 +1,4 @@
-import type { Link, TicketSource, AuthorType, TicketStatus } from './common.js';
+import type { Link, TicketSource, AuthorType } from './common.js';
 
 /**
  * Comment resource
@@ -36,7 +36,7 @@ export interface CreateCommentInput {
   source?: TicketSource;
   sourceId?: string;
   sourceData?: Record<string, unknown>;
-  setStatus?: Exclude<TicketStatus, 'closed'>;
+  setStatus?: 'open' | 'pending' | 'resolved';
   connectionId?: string;
   cc?: string[];
 }

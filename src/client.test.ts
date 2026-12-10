@@ -146,6 +146,17 @@ describe('DispatchTickets', () => {
       expect(mockFetch.mock.calls[2][0]).toMatch(/\/brands\/ws_abc\/fields\/contact\/tier$/);
     });
 
+    it('tickets take a custom status key as well as the system ones', async () => {
+      const mockFetch = ok({ id: 'tkt_1', status: 'awaiting_parts' });
+      const client = new DispatchTickets({ apiKey: 'sk_test_123', fetch: mockFetch });
+
+      // Compiles only if TicketStatus accepts custom keys.
+      await client.tickets.update('ws_abc', 'tkt_1', { status: 'awaiting_parts' });
+      await client.tickets.create('ws_abc', { title: 'x', status: 'open' });
+
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ status: 'awaiting_parts' });
+    });
+
     it('accounts.getUsage returns the fields the API sends', async () => {
       const body = {
         plan: 'STARTER',
