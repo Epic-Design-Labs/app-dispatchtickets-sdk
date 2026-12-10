@@ -72,6 +72,43 @@ await portal.tickets.addComment(ticket.id, 'Here is more information...');
 
 Portal tokens are scoped to a single customer and expire after 1 hour. See the [Integration Guide](https://dispatchtickets.com/docs/integration) for complete examples.
 
+### Magic links and token refresh
+
+```typescript
+// Backend: email the customer a sign-in link to your portal page
+await admin.brands.sendPortalMagicLink('br_xxx', {
+  email: 'jane@example.com',
+  portalUrl: 'https://yourapp.com/support',
+});
+
+// Frontend: the customer lands on ?token=... ; swap it for a portal token
+const { token, expiresAt } = await DispatchPortal.verify(urlToken);
+
+// Before it expires, get a fresh one
+const { token: newToken } = await portal.refresh();
+```
+
+### Portal attachments
+
+```typescript
+// Attach files to a NEW ticket: upload first, then pass the ids
+const { attachment, uploadUrl } = await portal.tickets.initiatePendingUpload({
+  filename: 'screenshot.png',
+  contentType: 'image/png',
+  size: file.size,
+});
+await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': 'image/png' } });
+await portal.tickets.confirmPendingUpload(attachment.id);
+await portal.tickets.create({ title: 'Bug report', attachmentIds: [attachment.id] });
+
+// On an existing ticket: initiateUpload(ticketId, ...) then confirmUpload(ticketId, id)
+const files = await portal.tickets.listAttachments('tkt_abc');
+const { downloadUrl } = await portal.tickets.getAttachment('tkt_abc', files[0].id);
+```
+
+Portal methods take an optional last argument `{ signal }` (an `AbortSignal`) to cancel a request.
+The `DispatchTickets` resource methods do not take a signal; use the `timeout` option instead.
+
 ## Configuration
 
 ```typescript
@@ -96,27 +133,6 @@ const client = new DispatchTickets({
 });
 ```
 
-### Request Cancellation
-
-Cancel long-running requests with an AbortController:
-
-```typescript
-const controller = new AbortController();
-
-// Cancel after 5 seconds
-setTimeout(() => controller.abort(), 5000);
-
-try {
-  const page = await client.tickets.listPage('ws_abc', {}, {
-    signal: controller.signal,
-  });
-} catch (error) {
-  if (error.message.includes('aborted')) {
-    console.log('Request was cancelled');
-  }
-}
-```
-
 ## Resources
 
 ### Accounts
@@ -125,9 +141,8 @@ try {
 // Get current account
 const account = await client.accounts.me();
 
-// Get usage statistics
+// Get usage: plan, tickets this billing period, and when the period started
 const usage = await client.accounts.getUsage();
-console.log(`${usage.ticketsThisMonth}/${usage.plan?.ticketLimit} tickets used`);
 
 // List API keys
 const apiKeys = await client.accounts.listApiKeys();
@@ -171,8 +186,16 @@ const brand = await client.brands.get('ws_abc123');
 // Update a brand
 await client.brands.update('ws_abc123', { name: 'New Name' });
 
-// Delete a brand
+// Delete a brand (and everything in it)
 await client.brands.delete('ws_abc123');
+
+// Preview what a delete would remove, without deleting
+const preview = await client.brands.delete('ws_abc123', false);
+// { ticketCount, webhookCount, categoryCount, tagCount }
+
+// Ticket schema (JSON) for the brand's custom fields
+const schema = await client.brands.getSchema('ws_abc123');
+await client.brands.updateSchema('ws_abc123', { ...schema });
 
 // Who is around to take a chat (best status first)
 const presence = await client.brands.getPresence('ws_abc123');
@@ -206,13 +229,47 @@ const ticket = await client.tickets.create(
   { idempotencyKey: 'unique-request-id' }
 );
 
-// List tickets (paginated)
+// Copy people on every customer email about the ticket (max 20)
+await client.tickets.create('ws_abc123', {
+  title: 'Order question',
+  cc: ['colleague@example.com'],
+});
+
+// List tickets (follows pages for you)
 for await (const ticket of client.tickets.list('ws_abc123', { status: 'open' })) {
   console.log(ticket.title);
 }
 
-// Get a single page
+// Filter by date (ISO 8601) and more
+for await (const ticket of client.tickets.list('ws_abc123', {
+  createdAfter: '2026-11-01T00:00:00Z',
+  createdBefore: '2026-12-01T00:00:00Z',
+  priority: 'high',
+  tagIds: ['tag_abc'],
+})) {
+  // ...
+}
+
+// Gather every result into an array
+import { collectAll } from '@dispatchtickets/sdk';
+const all = await collectAll(client.tickets.list('ws_abc123', { status: 'open' }));
+
+// One page at a time: follow pagination.nextCursor
 const page = await client.tickets.listPage('ws_abc123', { limit: 50 });
+if (page.pagination.hasMore) {
+  const next = await client.tickets.listPage('ws_abc123', {
+    limit: 50,
+    cursor: page.pagination.nextCursor ?? undefined,
+  });
+}
+
+// Or numbered pages (from 1), with a total count. Use page OR cursor, not both.
+const page3 = await client.tickets.listPage('ws_abc123', {
+  limit: 25,
+  page: 3,
+  includeTotal: true,
+});
+console.log(page3.pagination.total);
 
 // Get a ticket
 const ticket = await client.tickets.get('ws_abc123', 'tkt_xyz');
@@ -221,6 +278,21 @@ const ticket = await client.tickets.get('ws_abc123', 'tkt_xyz');
 await client.tickets.update('ws_abc123', 'tkt_xyz', {
   status: 'resolved',
 });
+
+// Replace the CC list ([] clears it)
+await client.tickets.update('ws_abc123', 'tkt_xyz', { cc: [] });
+
+// Claim a ticket only if nobody holds it
+try {
+  await client.tickets.update('ws_abc123', 'tkt_xyz', {
+    assigneeId: 'usr_abc123',
+    ifUnassigned: true,
+  });
+} catch (error) {
+  if (isConflictError(error)) {
+    console.log('Already taken by', error.details?.assigneeId);
+  }
+}
 
 // Delete a ticket
 await client.tickets.delete('ws_abc123', 'tkt_xyz');
@@ -270,13 +342,13 @@ const attachment = await client.attachments.upload(
 );
 
 // Manual upload flow
-const { uploadUrl, attachmentId } = await client.attachments.initiateUpload(
+const { uploadUrl, attachment } = await client.attachments.initiateUpload(
   'ws_abc123',
   'tkt_xyz',
   { filename: 'doc.pdf', contentType: 'application/pdf', size: 1024 }
 );
-// Upload to presigned URL...
-await client.attachments.confirmUpload('ws_abc123', 'tkt_xyz', attachmentId);
+// PUT the file to uploadUrl, then:
+await client.attachments.confirmUpload('ws_abc123', 'tkt_xyz', attachment.id);
 
 // List attachments
 const attachments = await client.attachments.list('ws_abc123', 'tkt_xyz');
@@ -288,24 +360,36 @@ const { downloadUrl } = await client.attachments.get('ws_abc123', 'tkt_xyz', 'at
 ### Webhooks
 
 ```typescript
-// Create a webhook
+// Create a webhook. The secret is required: 16-256 characters, e.g.
+// crypto.randomBytes(32).toString('hex')
 const webhook = await client.webhooks.create('ws_abc123', {
   url: 'https://example.com/webhook',
-  secret: 'your-secret',
+  secret: process.env.WEBHOOK_SECRET!,
   events: ['ticket.created', 'ticket.updated'],
 });
 
-// List webhooks
+// List webhooks (secrets come back masked as secretPreview)
 const webhooks = await client.webhooks.list('ws_abc123');
 
-// Get delivery history
+// Read the full secret again
+const { secret } = await client.webhooks.revealSecret('ws_abc123', 'whk_abc');
+
+// Change url/events, or re-enable one that was switched off after failures
+// (re-enabling clears its failure count)
+await client.webhooks.update('ws_abc123', 'whk_abc', { enabled: true });
+
+// Get delivery history, and send a past delivery again
 const deliveries = await client.webhooks.getDeliveries('ws_abc123', 'whk_abc');
+await client.webhooks.redeliver('ws_abc123', 'whk_abc', deliveries[0].id);
+
+// Delete
+await client.webhooks.delete('ws_abc123', 'whk_abc');
 
 // Verify webhook signature
 const isValid = DispatchTickets.webhooks.verifySignature(
   rawBody,
   req.headers['x-dispatch-signature'],
-  'your-secret'
+  process.env.WEBHOOK_SECRET!
 );
 ```
 
@@ -334,26 +418,48 @@ await client.tags.create('ws_abc123', { name: 'urgent', color: '#f59e0b' });
 // List tags
 const tags = await client.tags.list('ws_abc123');
 
-// Merge tags
-await client.tags.merge('ws_abc123', 'tag_target', ['tag_source1', 'tag_source2']);
+// Rename or recolor, delete
+await client.tags.update('ws_abc123', 'tag_abc', { color: '#ef4444' });
+await client.tags.delete('ws_abc123', 'tag_abc');
 ```
 
-### Customers
+### Statuses
+
+Every brand has the system statuses `open`, `pending`, `resolved` and `closed`, plus any custom ones.
 
 ```typescript
-// Create a customer
-const customer = await client.customers.create('ws_abc123', {
+// All statuses, system and custom
+const statuses = await client.statuses.list('ws_abc123');
+
+// The same list, each with a ticketCount
+const stats = await client.statuses.getStats('ws_abc123');
+stats.forEach((s) => console.log(s.name, s.ticketCount));
+```
+
+### Contacts
+
+The people who open tickets. The SDK resource is still called `client.customers`
+(and the type `Customer`); it calls the API's `/contacts` routes.
+
+```typescript
+// Create a contact
+const contact = await client.customers.create('ws_abc123', {
   email: 'user@example.com',
   name: 'Jane Doe',
 });
 
-// List customers (paginated)
-for await (const customer of client.customers.list('ws_abc123')) {
-  console.log(customer.email);
+// List contacts (follows pages for you)
+for await (const contact of client.customers.list('ws_abc123', { sort: 'name' })) {
+  console.log(contact.email);
 }
 
-// Search customers
+// Search by name or email
 const results = await client.customers.search('ws_abc123', 'jane');
+
+// Get, update, delete
+await client.customers.get('ws_abc123', 'cst_abc');
+await client.customers.update('ws_abc123', 'cst_abc', { name: 'Jane Smith' });
+await client.customers.delete('ws_abc123', 'cst_abc');
 ```
 
 ### Custom Fields
@@ -400,6 +506,41 @@ const { token } = await client.chat.createIdentityToken('ws_abc123', {
 const visitor = await client.chat.getVisitor('ws_abc123', 'tkt_xyz');
 if (visitor.verified) console.log('Signed in as', visitor.verified.email);
 else console.log('Anonymous; says they are', visitor.claimedEmail); // never verified
+
+// Live chats only (not yet turned into email tickets)
+for await (const chat of client.tickets.list('ws_abc123', { source: 'chat', chatConverted: false })) {
+  // ...
+}
+
+// Turn a chat into an email ticket (same ticket; replies now go by email)
+const result = await client.chat.convert('ws_abc123', 'tkt_xyz', {
+  title: 'Refund for order #1234',
+  description: 'Customer wants a refund for a damaged item.',
+  internalNote: 'Asked for photos in chat',
+});
+// result.delivery: 'emailed' | 'confirmation_sent' | 'no_email' | 'not_requested'
+
+// A typed (unverified) address gets a confirmation email first; resend it
+await client.chat.resendEmailConfirmation('ws_abc123', 'tkt_xyz');
+```
+
+#### Chat action buttons
+
+Up to 3 buttons in the widget. When a visitor presses one, Dispatch POSTs a signed
+`chat.action` request (`ChatActionPayload`) to your URL. Verify it like a webhook,
+with the action's secret.
+
+```typescript
+const action = await client.chat.createAction('ws_abc123', {
+  label: 'Check order status',
+  url: 'https://your-app.com/dispatch/chat-action',
+});
+console.log('Save this secret:', action.secret); // shown on create and rotate only
+
+await client.chat.listActions('ws_abc123');
+await client.chat.updateAction('ws_abc123', action.id, { enabled: false });
+await client.chat.rotateActionSecret('ws_abc123', action.id);
+await client.chat.deleteAction('ws_abc123', action.id);
 ```
 
 ### Enrichment
@@ -429,6 +570,55 @@ await client.enrichment.rotateSecret('ws_abc123');
 await client.enrichment.delete('ws_abc123');
 ```
 
+### Connect to Dispatch (OAuth for integrations)
+
+For third-party apps: instead of asking a customer to paste an API key, send their
+admin to a consent page where they pick which brands your app can reach.
+
+```typescript
+import {
+  DispatchTickets,
+  connectUrl,
+  exchangeCode,
+  refreshAccessToken,
+  IntegrationTokenError,
+} from '@dispatchtickets/sdk';
+
+// 1. Send the admin here
+const url = connectUrl({
+  clientId: process.env.DISPATCH_CLIENT_ID!,
+  redirectUri: 'https://your-app.com/dispatch/callback',
+  state: csrfToken,
+});
+
+// 2. On your callback, swap ?code= for tokens
+const tokens = await exchangeCode({
+  clientId: process.env.DISPATCH_CLIENT_ID!,
+  clientSecret: process.env.DISPATCH_CLIENT_SECRET!,
+  code,
+  redirectUri: 'https://your-app.com/dispatch/callback',
+});
+// tokens.access_token (expires_in seconds), tokens.refresh_token, tokens.brand_ids
+
+// 3. Use the access token as the API key
+const client = new DispatchTickets({ apiKey: tokens.access_token });
+const info = await client.integrations.me(); // { installationId, app, account, brands }
+
+// 4. Rotate before it expires (each refresh token works once)
+try {
+  const fresh = await refreshAccessToken({
+    clientId: process.env.DISPATCH_CLIENT_ID!,
+    clientSecret: process.env.DISPATCH_CLIENT_SECRET!,
+    refreshToken: tokens.refresh_token,
+  });
+} catch (error) {
+  if (error instanceof IntegrationTokenError) console.log(error.error); // e.g. 'invalid_grant'
+}
+```
+
+`connectUrl()` also takes `codeChallenge` (PKCE, S256); pass the matching `codeVerifier` to
+`exchangeCode()`. An integration token reaches fewer routes than an API key.
+
 ## Error Handling
 
 Use type guards for clean error handling:
@@ -440,6 +630,7 @@ import {
   isAuthenticationError,
   isRateLimitError,
   isValidationError,
+  isConflictError,
 } from '@dispatchtickets/sdk';
 
 try {
@@ -455,6 +646,8 @@ try {
     console.log(`Limit: ${error.limit}, Remaining: ${error.remaining}`);
   } else if (isValidationError(error)) {
     console.log('Validation errors:', error.errors);
+  } else if (isConflictError(error)) {
+    console.log('Conflict:', error.details); // e.g. a lost ticket claim
   }
 }
 ```
