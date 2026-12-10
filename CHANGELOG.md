@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `tags.merge()` called `/brands/:b/tags/:targetTagId/merge`, which does not exist, so every call failed with 404. It now calls `POST /brands/:b/tags/merge` with `{ sourceTagIds, targetTagId }`. The method's arguments are unchanged.
+- `AccountUsage` now matches what `GET /accounts/me/usage` returns: `plan`, `ticketCountThisMonth`, `billingPeriodStartedAt`. The old fields (`ticketsThisMonth`, `ticketsTotal`, `brandsCount`, `plan.ticketLimit`) were never sent and always read as `undefined`.
+- `Account` drops `stackbeCustomerId` / `stackbeOrganizationId` (never sent) and adds `name`, `email` and `plan`.
+- Custom fields: `EntityType` accepts `'contact'`, the name the API uses. The old `'customer'` is still accepted and is sent as `'contact'`, so calls that used it now work instead of failing. `FieldDefinitions` has `contact` instead of `customer`, matching the response.
+
+- `examples/basic-usage.ts` set the requester through fields the API rejects and updated tags by id; it now uses `customFields.requesterEmail` / `requesterName` and tag names.
+
+### Added
+
+- LICENSE file (MIT, as `package.json` already declared).
+
 ## [0.16.0] - 2026-12-08
 
 ### Added

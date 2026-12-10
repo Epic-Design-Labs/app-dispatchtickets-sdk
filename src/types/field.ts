@@ -23,7 +23,7 @@ export interface FieldDefinition {
  */
 export interface FieldDefinitions {
   ticket: FieldDefinition[];
-  customer: FieldDefinition[];
+  contact: FieldDefinition[];
   company: FieldDefinition[];
 }
 

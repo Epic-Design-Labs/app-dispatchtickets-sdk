@@ -7,6 +7,11 @@ import type {
   EntityType,
 } from '../types/field.js';
 
+/** The API names contacts 'contact'; 'customer' is the SDK's old name for them. */
+function apiEntity(entityType: EntityType): string {
+  return entityType === 'customer' ? 'contact' : entityType;
+}
+
 /**
  * Custom fields resource
  */
@@ -22,7 +27,7 @@ export class FieldsResource extends BaseResource {
    * Get field definitions for a specific entity type
    */
   async list(brandId: string, entityType: EntityType): Promise<FieldDefinition[]> {
-    return this._get<FieldDefinition[]>(`/brands/${brandId}/fields/${entityType}`);
+    return this._get<FieldDefinition[]>(`/brands/${brandId}/fields/${apiEntity(entityType)}`);
   }
 
   /**
@@ -33,7 +38,7 @@ export class FieldsResource extends BaseResource {
     entityType: EntityType,
     data: CreateFieldInput
   ): Promise<FieldDefinition> {
-    return this._post<FieldDefinition>(`/brands/${brandId}/fields/${entityType}`, data);
+    return this._post<FieldDefinition>(`/brands/${brandId}/fields/${apiEntity(entityType)}`, data);
   }
 
   /**
@@ -46,7 +51,7 @@ export class FieldsResource extends BaseResource {
     data: UpdateFieldInput
   ): Promise<FieldDefinition> {
     return this._patch<FieldDefinition>(
-      `/brands/${brandId}/fields/${entityType}/${key}`,
+      `/brands/${brandId}/fields/${apiEntity(entityType)}/${key}`,
       data
     );
   }
@@ -55,13 +60,13 @@ export class FieldsResource extends BaseResource {
    * Delete a field definition
    */
   async delete(brandId: string, entityType: EntityType, key: string): Promise<void> {
-    await this._delete<void>(`/brands/${brandId}/fields/${entityType}/${key}`);
+    await this._delete<void>(`/brands/${brandId}/fields/${apiEntity(entityType)}/${key}`);
   }
 
   /**
    * Reorder field definitions
    */
   async reorder(brandId: string, entityType: EntityType, keys: string[]): Promise<void> {
-    await this._post<void>(`/brands/${brandId}/fields/${entityType}/reorder`, { keys });
+    await this._post<void>(`/brands/${brandId}/fields/${apiEntity(entityType)}/reorder`, { keys });
   }
 }

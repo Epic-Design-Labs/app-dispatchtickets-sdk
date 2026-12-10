@@ -37,8 +37,9 @@ export class TagsResource extends BaseResource {
    * Merge tags into a target tag
    */
   async merge(brandId: string, targetTagId: string, sourceTagIds: string[]): Promise<Tag> {
-    return this._post<Tag>(`/brands/${brandId}/tags/${targetTagId}/merge`, {
+    return this._post<Tag>(`/brands/${brandId}/tags/merge`, {
       sourceTagIds,
+      targetTagId,
     });
   }
 }
