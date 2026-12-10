@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `TicketStatus` now accepts a custom status key as well as `open`/`pending`/`resolved`/`closed`, so `tickets.create/update({ status: 'awaiting_parts' })` and ticket objects carrying a custom status type-check. The API has accepted custom keys active on the brand (and rejects unknown ones with a 400). The system keys are still offered by autocomplete and exported as `SystemTicketStatus`.
+- `CreateCommentInput.setStatus` is typed `'open' | 'pending' | 'resolved'`, the values the API accepts.
+
 ## [0.17.0] - 2026-12-10
 
 ### Fixed

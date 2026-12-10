@@ -45,7 +45,15 @@ export type TicketSource =
 /**
  * Ticket status values
  */
-export type TicketStatus = 'open' | 'pending' | 'resolved' | 'closed';
+/** The four statuses every brand has */
+export type SystemTicketStatus = 'open' | 'pending' | 'resolved' | 'closed';
+
+/**
+ * A ticket's status key: one of the system statuses, or a custom status key
+ * active on the brand (see `statuses.list()`). The API rejects unknown keys
+ * with a 400. `(string & {})` keeps editor autocomplete for the system keys.
+ */
+export type TicketStatus = SystemTicketStatus | (string & {});
 
 /**
  * Ticket priority values
