@@ -49,7 +49,7 @@ import { DispatchTickets, DispatchPortal } from '@dispatchtickets/sdk';
 
 // 1. Backend: Generate a portal token for your user
 const admin = new DispatchTickets({ apiKey: 'sk_live_xxx' });
-const { token } = await admin.brands.generatePortalToken('br_xxx', {
+const { token } = await admin.brands.generatePortalToken('ws_abc123', {
   email: user.email,
   name: user.name,
 });
@@ -76,7 +76,7 @@ Portal tokens are scoped to a single customer and expire after 1 hour. See the [
 
 ```typescript
 // Backend: email the customer a sign-in link to your portal page
-await admin.brands.sendPortalMagicLink('br_xxx', {
+await admin.brands.sendPortalMagicLink('ws_abc123', {
   email: 'jane@example.com',
   portalUrl: 'https://yourapp.com/support',
 });
@@ -150,14 +150,14 @@ const apiKeys = await client.accounts.listApiKeys();
 // Create a new API key
 const newKey = await client.accounts.createApiKey({
   name: 'Production',
-  allBrands: true,  // or brandIds: ['br_123']
+  allBrands: true,  // or brandIds: ['ws_abc123']
 });
 console.log('Save this key:', newKey.key); // Only shown once!
 
 // Update API key scope
 await client.accounts.updateApiKeyScope('key_abc', {
   allBrands: false,
-  brandIds: ['br_123', 'br_456'],
+  brandIds: ['ws_abc123', 'ws_def456'],
 });
 
 // Revoke an API key
@@ -168,8 +168,8 @@ await client.accounts.revokeApiKey('key_abc');
 
 ```typescript
 // Get inbound email address for a brand
-const inboundEmail = client.brands.getInboundEmail('br_abc123');
-// Returns: br_abc123@inbound.dispatchtickets.com
+const inboundEmail = client.brands.getInboundEmail('ws_abc123');
+// Returns: ws_abc123@inbound.dispatchtickets.com
 
 // Create a brand
 const brand = await client.brands.create({
@@ -305,7 +305,7 @@ await client.tickets.merge('ws_abc123', 'tkt_target', ['tkt_source1', 'tkt_sourc
 
 // Bulk actions
 await client.tickets.bulk('ws_abc123', 'close', ['tkt_1', 'tkt_2']);
-await client.tickets.bulk('ws_abc123', 'assign', ['tkt_1'], { assigneeId: 'user_123' });
+await client.tickets.bulk('ws_abc123', 'assign', ['tkt_1'], { assigneeId: 'usr_abc123' });
 ```
 
 ### Comments
@@ -315,6 +315,23 @@ await client.tickets.bulk('ws_abc123', 'assign', ['tkt_1'], { assigneeId: 'user_
 const comment = await client.comments.create('ws_abc123', 'tkt_xyz', {
   body: 'Thanks for your patience!',
   authorType: 'AGENT',
+});
+
+// Internal note: visible to your team only, never emailed to the customer
+await client.comments.create('ws_abc123', 'tkt_xyz', {
+  body: 'Refund approved by finance',
+  authorType: 'AGENT',
+  metadata: { isInternal: true },
+});
+
+// Reply as a specific agent (must be an agent on the brand), copy someone
+// on this one email, and resolve the ticket in the same call
+await client.comments.create('ws_abc123', 'tkt_xyz', {
+  body: 'All sorted, closing this out.',
+  authorType: 'AGENT',
+  authorId: 'usr_abc123',
+  cc: ['manager@example.com'],
+  setStatus: 'resolved',
 });
 
 // List comments
@@ -668,6 +685,8 @@ import {
   isTicketAwaitingReplyEvent,
   isChatStartedEvent,
   isChatMessageEvent,
+  isTicketOverdueEvent,
+  isPresenceUpdatedEvent,
 } from '@dispatchtickets/sdk';
 
 // Parse and validate webhook payload
@@ -706,6 +725,15 @@ if (isChatStartedEvent(event)) {
 if (isChatMessageEvent(event)) {
   console.log(`${event.data.from}:`, event.data.message.body);
 }
+
+if (isTicketOverdueEvent(event)) {
+  console.log(event.data.ticketNumber, 'was due at', event.data.dueAt);
+}
+
+// Opt-in: subscribe to 'presence.updated' by name ('*' does not include it)
+if (isPresenceUpdatedEvent(event)) {
+  console.log(event.data.memberId, 'is now', event.data.status, `(${event.data.reason})`);
+}
 ```
 
 ## Webhook Verification
@@ -732,7 +760,7 @@ app.post('/webhooks', (req, res) => {
   }
 
   const event = JSON.parse(req.body.toString());
-  console.log('Received event:', event.type);
+  console.log('Received event:', event.event); // e.g. 'ticket.created'
 
   res.status(200).send('OK');
 });
@@ -750,7 +778,7 @@ const mockFetch = vi.fn().mockResolvedValue({
   ok: true,
   status: 200,
   headers: { get: () => 'application/json' },
-  json: () => Promise.resolve([{ id: 'br_123', name: 'Test' }]),
+  json: () => Promise.resolve([{ id: 'ws_abc123', name: 'Test' }]),
 });
 
 const client = new DispatchTickets({
